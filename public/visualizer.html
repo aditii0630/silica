@@ -1,0 +1,705 @@
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box;image-rendering:pixelated;}
+.pv{font-family:'Press Start 2P',monospace;background:#1a1a2e;border:4px solid #4a4a6a;box-shadow:4px 4px 0 #000,inset 0 0 0 2px #2a2a4e;max-width:680px;margin:0 auto;color:#c8c8e8;}
+.pv-title{background:#2a2a4e;border-bottom:4px solid #4a4a6a;padding:7px 12px;display:flex;align-items:center;gap:8px;font-size:6px;color:#8888cc;letter-spacing:1px;flex-wrap:wrap;}
+.pv-dot{width:8px;height:8px;border:2px solid #4a4a6a;display:inline-block;}
+.pv-dot.r{background:#cc4444;border-color:#ff6666;}.pv-dot.y{background:#ccaa00;border-color:#ffcc00;}.pv-dot.g{background:#44aa44;border-color:#66cc66;}
+.pv-tabs{display:flex;border-bottom:4px solid #4a4a6a;background:#1a1a2e;}
+.pv-tab{font-family:'Press Start 2P',monospace;font-size:6px;padding:8px 10px;cursor:pointer;color:#5555aa;background:#1a1a2e;border:none;border-right:2px solid #2a2a4e;letter-spacing:.5px;flex:1;transition:none;}
+.pv-tab:hover{background:#2a2a4e;color:#8888cc;}
+.pv-tab.active{background:#0d1117;color:#44ee88;border-bottom:4px solid #0d1117;margin-bottom:-4px;}
+.pv-screen{background:#0d1117;border:4px solid #2a2a4e;margin:10px;position:relative;height:300px;overflow:hidden;}
+.pv-scanline{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 3px,rgba(0,0,0,.12) 3px,rgba(0,0,0,.12) 4px);pointer-events:none;z-index:10;}
+canvas{width:100%;height:100%;display:block;}
+.pv-desc{margin:0 10px;padding:7px 10px;font-size:6px;line-height:2;color:#5566aa;border-top:2px solid #2a2a4e;min-height:32px;}
+.pv-desc span{color:#aaaaee;}
+.pv-info{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:2px solid #2a2a4e;margin:0 10px;}
+.pv-ib{padding:7px 8px;font-size:5.5px;line-height:1.9;border-right:2px solid #2a2a4e;}
+.pv-ib:last-child{border-right:none;}
+.pv-lbl{color:#444488;text-transform:uppercase;margin-bottom:3px;}
+.pv-val{color:#44ee88;font-size:6.5px;}.pv-val.off{color:#223322;}
+.pv-progress{display:flex;gap:3px;margin:6px 10px;}
+.pv-pip{height:4px;flex:1;background:#1e1e3e;border:1px solid #2a2a5a;}
+.pv-pip.done{background:#226622;border-color:#44aa44;}
+.pv-pip.active{background:#44ee88;border-color:#88ffbb;}
+.pv-ctrl{background:#2a2a4e;border-top:4px solid #4a4a6a;padding:8px 10px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.px-btn{font-family:'Press Start 2P',monospace;font-size:6px;background:#3a3a5e;color:#aaaacc;border:2px solid #5a5a8a;border-bottom:4px solid #1a1a3e;border-right:4px solid #1a1a3e;padding:6px 8px;cursor:pointer;letter-spacing:.5px;user-select:none;}
+.px-btn:hover{background:#4a4a7e;color:#ccccee;}
+.px-btn:active,.px-btn.active{background:#22224e;border-top:4px solid #1a1a3e;border-left:4px solid #1a1a3e;border-bottom:2px solid #5a5a8a;border-right:2px solid #5a5a8a;color:#44ee88;}
+.px-btn.pb{color:#44ee88;border-color:#226622;border-bottom-color:#113311;border-right-color:#113311;}
+.pv-sd{margin-left:auto;font-size:5.5px;color:#444488;letter-spacing:1px;}
+#instr-select{font-family:'Press Start 2P',monospace;font-size:6px;background:#1a1a2e;color:#44ee88;border:2px solid #4a4a6a;padding:3px 6px;cursor:pointer;outline:none;}
+#instr-select:hover{border-color:#44ee88;}
+</style>
+
+<div class="pv">
+<div class="pv-title">
+  <span class="pv-dot r"></span><span class="pv-dot y"></span><span class="pv-dot g"></span>
+  <span style="margin-left:8px">RISC-V PROCESSOR VISUALISER &nbsp;|&nbsp;</span>
+  <select id="instr-select" onchange="switchInstr(this.value)">
+    <option value="ADD">ADD x3,x1,x2</option>
+    <option value="SUB">SUB x3,x1,x2</option>
+    <option value="ADDI">ADDI x3,x1,5</option>
+    <option value="BEQ">BEQ x1,x2,8</option>
+    <option value="LW">LW x3,4(x1)</option>
+    <option value="SW">SW x2,4(x1)</option>
+    <option value="JAL">JAL x1,12</option>
+  </select>
+</div>
+
+<div class="pv-tabs">
+  <button class="pv-tab active" onclick="switchTab('code',this)">▸ CODE</button>
+  <button class="pv-tab" onclick="switchTab('gates',this)">⊕ LOGIC GATES</button>
+  <button class="pv-tab" onclick="switchTab('transistors',this)">⌇ TRANSISTORS</button>
+</div>
+
+<div class="pv-screen">
+  <div class="pv-scanline"></div>
+  <canvas id="pvc" width="636" height="300"></canvas>
+</div>
+
+<div class="pv-desc" id="pv-desc"><span>READY.</span> Press PLAY or NEXT to begin.</div>
+
+<div class="pv-info">
+  <div class="pv-ib"><div class="pv-lbl">Instruction</div><div class="pv-val" id="inf-instr" style="font-size:5px">ADD x3,x1,x2</div></div>
+  <div class="pv-ib"><div class="pv-lbl">Registers</div><div class="pv-val off" id="inf-reg">x1=1 x2=1</div></div>
+  <div class="pv-ib"><div class="pv-lbl">Result</div><div class="pv-val off" id="inf-res">x3=?</div></div>
+</div>
+
+<div class="pv-progress" id="pv-prog"></div>
+
+<div class="pv-ctrl">
+  <button class="px-btn" id="btn-back" onclick="stepBack()">◀◀ BACK</button>
+  <button class="px-btn pb" id="btn-play" onclick="togglePlay()">▶ PLAY</button>
+  <button class="px-btn" id="btn-next" onclick="stepNext()">NEXT ▶▶</button>
+  <button class="px-btn" id="btn-rst" onclick="restart()">■ RESET</button>
+  <div class="pv-sd" id="pv-sd">STEP 0/6</div>
+</div>
+</div>
+
+<script>
+const cv = document.getElementById('pvc');
+const cx = cv.getContext('2d');
+cx.imageSmoothingEnabled = false;
+const W=636,H=300;
+
+let curTab='code', curStep=0, afr=0, playIv=null, curInstr='ADD';
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function cls(){cx.fillStyle='#0d1117';cx.fillRect(0,0,W,H);}
+
+function prect(x,y,w,h,fill,stroke,sw=2){
+  if(fill){cx.fillStyle=fill;cx.fillRect(x+sw,y+sw,w-sw*2,h-sw*2);}
+  if(stroke){
+    cx.fillStyle=stroke;
+    cx.fillRect(x,y,w,sw);cx.fillRect(x,y+h-sw,w,sw);
+    cx.fillRect(x,y,sw,h);cx.fillRect(x+w-sw,y,sw,h);
+  }
+}
+
+function ptxt(t,x,y,col='#aaaaee',sz=7){
+  cx.save();cx.font=`${sz}px 'Press Start 2P',monospace`;
+  cx.fillStyle=col;cx.imageSmoothingEnabled=false;
+  cx.fillText(t,x,y);cx.restore();
+}
+
+function wire(pts,col,lw=2,glow=false){
+  cx.save();
+  if(glow){cx.shadowColor=col;cx.shadowBlur=7;}
+  cx.strokeStyle=col;cx.lineWidth=lw;cx.lineCap='square';cx.lineJoin='miter';
+  cx.beginPath();cx.moveTo(pts[0][0],pts[0][1]);
+  pts.slice(1).forEach(p=>cx.lineTo(p[0],p[1]));
+  cx.stroke();cx.restore();
+}
+
+function sdot(x,y,col,r=4){
+  cx.save();cx.shadowColor=col;cx.shadowBlur=8;
+  cx.fillStyle=col;cx.fillRect(x-r,y-r,r*2,r*2);cx.restore();
+}
+
+function gate(label,x,y,w,h,active){
+  const fill=active?'#0f2a0f':'#12121e';
+  const stroke=active?'#44ee88':'#3a3a6a';
+  prect(x,y,w,h,fill,stroke,2);
+  ptxt(label,x+w/2-label.length*3.5,y+h/2+3,active?'#44ee88':'#5566aa',7);
+}
+
+const ON='#44ee88', OFF='#1e2e1e', DIM='#2a3a4a';
+
+// ── INSTRUCTION STEP DATA ────────────────────────────────────────────────────
+const INSTRUCTION_STEPS = {
+
+ADD: {
+  code: [
+    {desc:['READY.','ADD x3, x1, x2 — register + register. x1=1, x2=1, result goes to x3.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','PC=0x04. Instruction 0x002081B3 loaded from instruction memory.'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=0110011 (R-type). rd=x3, rs1=x1, rs2=x2, funct3=000, funct7=0000000. ALUSrc=0 (use register, not immediate).'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['READ REGS.','Register file outputs x1=0x00000001 and x2=0x00000001. Both go to ALU.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['ALU EXECUTE.','ALU performs 32-bit addition: 0x00000001 + 0x00000001 = 0x00000002. Zero flag=0.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:false,mem:false,branch:false},
+    {desc:['WRITE BACK.','RegWrite=1. Result 0x00000002 written to x3. PC advances to 0x08.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:false,mem:false,branch:false},
+    {desc:['COMPLETE.','x3=2. One clock cycle. R-type instructions never touch memory.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:false,mem:false,branch:false},
+  ],
+  gates: [
+    {desc:['HALF ADDER.','ADD uses a 32-bit adder. Bit 0 shown. A=1 (x1 bit0), B=1 (x2 bit0).'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A.','Bit 0 of x1 travels to both XOR and AND gates.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B.','Bit 0 of x2 also reaches both gates. B is used as-is for ADD.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR FIRES.','1 XOR 1 = 0. SUM bit = 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['AND FIRES.','1 AND 1 = 1. CARRY bit = 1.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['OUTPUTS.','SUM=0 exits XOR. CARRY=1 exits AND, ripples into bit 1 adder.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['RESULT: 10b=2.','SUM=0, CARRY=1 → binary 10 = decimal 2.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['NMOS SETUP.','AND gate built from 2 NMOS in series + inverter. Models the CARRY bit of the adder.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['GATE A=1.','x1 bit0=1 opens T1. Channel forms in N-type silicon.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['GATE B=1.','x2 bit0=1 opens T2. Both transistors now conducting.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['CURRENT FLOWS.','Series path VDD→T1→T2→GND conducts. NAND node pulled LOW.'],t1:true,t2:true,inv:false,out:false,flow1:true,flow2:true},
+    {desc:['INVERTER.','NAND output (LOW) inverted → AND output HIGH. CARRY=1.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['OUTPUT.','AND=1 = CARRY bit. Physical origin of binary carry in silicon.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['PHYSICS→LOGIC.','~7nm channel width. Billions switch per clock cycle.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=1  x2=1', res:(s)=>s.res?'x3=2':'x3=?', resOn:(s)=>s.res, label:'ADD x3,x1,x2'}
+},
+
+SUB: {
+  code: [
+    {desc:['READY.','SUB x3, x1, x2 — subtract registers. x1=5, x2=3, result x3=2.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','PC=0x04. Instruction 0x402081B3. Same opcode as ADD but funct7=0100000.'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=0110011 (R-type). funct7=0100000 tells ALU to subtract. ALUSrc=0.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['READ REGS.','x1=0x00000005, x2=0x00000003 read from register file.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['ALU EXECUTE.','ALU inverts B and adds 1 (two\'s complement). 5+(~3+1)=5+(-3)=2.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:false,mem:false,branch:false},
+    {desc:['WRITE BACK.','Result 0x00000002 written to x3. Same datapath as ADD — only ALU ctrl differs.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:false,mem:false,branch:false},
+    {desc:['COMPLETE.','x3=2. SUB reuses the adder — no separate subtract hardware in RISC-V.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:false,mem:false,branch:false},
+  ],
+  gates: [
+    {desc:['SUB = ADD + NOT.','Subtraction reuses the adder. B passes through NOT first, then +1 carry-in. Two\'s complement.'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:true},
+    {desc:['INPUT A.','A=1 (bit0 of x1=5) travels toward XOR and AND.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:true},
+    {desc:['INPUT B INVERTED.','B=1 (bit0 of x2=3) passes through NOT gate → B_inv=0. Two\'s complement begins.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:true},
+    {desc:['XOR FIRES.','A=1 XOR B_inv=0 → SUM=1.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:true},
+    {desc:['AND FIRES.','A=1 AND B_inv=0 → CARRY=0. No carry for this bit.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:true},
+    {desc:['OUTPUTS.','SUM=1, CARRY=0. The NOT gate on B is the only hardware diff from ADD.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:true},
+    {desc:['RESULT.','Full 32-bit result=2 (5-3=2). Subtraction = addition in disguise.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:true},
+  ],
+  trans: [
+    {desc:['NOT GATE FIRST.','SUB inverts B before the adder. A NOT gate = single PMOS+NMOS pair. B=1 shown.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['B=1 INTO INVERTER.','Gate voltage HIGH turns NMOS on, PMOS off. Output pulled to GND.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['INVERTER OUTPUT.','NMOS conducts, output=LOW=0. B flipped to B_inv=0.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['B_INV INTO ADDER.','B_inv=0 enters the AND transistors along with A=1.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:false},
+    {desc:['AND WITH B_INV=0.','T2 gate sees 0V — T2 stays OFF. No conducting path. NAND stays HIGH.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['CARRY=0.','NAND HIGH → inverter → AND=0. No carry. Matches A AND B_inv = 1 AND 0 = 0.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['KEY INSIGHT.','SUB costs zero extra transistors in the adder — just a NOT on input B plus carry-in=1.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=5  x2=3', res:(s)=>s.res?'x3=2':'x3=?', resOn:(s)=>s.res, label:'SUB x3,x1,x2'}
+},
+
+ADDI: {
+  code: [
+    {desc:['READY.','ADDI x3, x1, 5 — add immediate. x1=1, immediate=5 hardcoded in instruction bits.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','PC=0x04. Instruction 0x00508193. I-type: 12-bit immediate in bits [31:20].'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=0010011 (I-type). Immediate=0x005 sign-extended. ALUSrc=1 — ALU uses immediate, not rs2.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['IMM GENERATOR.','Bits [31:20] extracted and sign-extended to 0x00000005. This replaces rs2 at the ALU mux.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:true,mem:false,branch:false},
+    {desc:['ALU EXECUTE.','ALU adds x1=1 + immediate=5 = 6. Mux selected the immediate — x2 is ignored.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:false},
+    {desc:['WRITE BACK.','Result 0x00000006 written to x3. RegWrite=1, MemToReg=0.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:false,branch:false},
+    {desc:['COMPLETE.','x3=6. ADDI is the most common instruction in real programs — used for stack pointer adjustments.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:false,branch:false},
+  ],
+  gates: [
+    {desc:['SAME ADDER GATES.','Identical half adder. Only difference: B comes from the immediate field, not a register. A=1, B=1 (bit0 of imm=5=101b).'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A.','Bit 0 of x1=1 enters the gate array.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B = IMMEDIATE.','Bit 0 of immediate=5 (101b)=1. Came from the instruction word, not a register.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR FIRES.','1 XOR 1 = 0. SUM bit 0 = 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['AND FIRES.','1 AND 1 = 1. CARRY=1.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['OUTPUTS.','SUM=0, CARRY=1. Gate logic identical to ADD — mux selecting immediate is upstream.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['RESULT.','Full result=6 (1+5). Gates do not know or care where B came from.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['SAME SILICON.','ADDI uses the identical MOSFET adder as ADD. Transistors just see two voltage levels.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['A=1 (x1 bit0).','Gate of T1 driven HIGH. Channel opens.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['B=1 (imm bit0).','Gate of T2 driven HIGH by immediate bit0=1. Transistor cannot tell this came from an immediate.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['CURRENT FLOWS.','Both channels open. VDD→T1→T2→GND. NAND node=LOW.'],t1:true,t2:true,inv:false,out:false,flow1:true,flow2:true},
+    {desc:['INVERTER.','NAND LOW → inverted → AND=1. CARRY=1.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['OUTPUT.','AND=1. Carry produced. Identical to ADD at this level.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['KEY INSIGHT.','Immediate vs register distinction only matters at the datapath mux — silicon is oblivious.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=1  imm=5', res:(s)=>s.res?'x3=6':'x3=?', resOn:(s)=>s.res, label:'ADDI x3,x1,5'}
+},
+
+BEQ: {
+  code: [
+    {desc:['READY.','BEQ x1, x2, 8 — branch if equal. x1=1, x2=1. If equal, PC jumps by offset.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','PC=0x04. B-type format — immediate split across bits [31:25] and [11:7].'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=1100011 (BRANCH). Branch=1, RegWrite=0. Immediate=8 assembled from scattered bits.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:true,mem:false,branch:false},
+    {desc:['READ REGS.','x1=1 and x2=1 read. ALU will subtract them to test equality.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:true,mem:false,branch:false},
+    {desc:['ALU: x1-x2=0.','ALU computes x1-x2=0. Zero flag=1! Equality detected by subtracting and checking zero.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:true},
+    {desc:['BRANCH TAKEN.','Zero=1 AND Branch=1 → PC=0x04+8=0x0C. PC jumps, does not just increment!'],reg:true,alu:true,res:false,pc:3,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:true},
+    {desc:['COMPLETE.','No register written (RegWrite=0). BEQ only affects PC. Foundation of all if/else and loops.'],reg:true,alu:true,res:false,pc:3,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:true},
+  ],
+  gates: [
+    {desc:['ZERO FLAG CIRCUIT.','BEQ checks x1==x2 by XORing each bit. If ALL bits are 0, a NOR tree outputs 1 (Zero flag).'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A.','Bit 0 of x1=1 enters the XOR gate.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B.','Bit 0 of x2=1 enters. XOR outputs 0 for equal bits.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR FIRES.','1 XOR 1 = 0. Bits are equal! XOR outputs 0 → feeds NOR tree.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['NOR TREE.','All 32 XOR outputs feed NOR tree. All 0 (all bits equal) → NOR outputs 1 = Zero flag HIGH.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['ZERO FLAG=1.','Zero flag travels to control unit. Combined with Branch=1 → PC=PC+offset.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['BRANCH GATES.','AND gate: Zero=1 AND Branch=1 → PCSrc=1 → PC mux selects branch target.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['XOR IN SILICON.','BEQ zero-flag uses XOR gates. CMOS XOR needs 4 transistors. Shown simplified.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['A=1 APPLIED.','x1 bit0=1 drives T1 gate HIGH. NMOS channel opens.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['B=1 APPLIED.','x2 bit0=1 drives T2 gate HIGH. Equal inputs → XOR should output 0.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['BOTH ON.','T1 and T2 both conducting. Equal inputs → output LOW (0).'],t1:true,t2:true,inv:false,out:false,flow1:true,flow2:true},
+    {desc:['XOR OUTPUT=0.','XOR=0 for this bit. All 32 XOR bits=0 → NOR tree → Zero flag=1.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['ZERO FLAG HIGH.','Zero=1 propagates to control. AND gate opens the branch path.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['KEY INSIGHT.','Every if/else and loop reduces to: XOR bits, NOR results, check zero flag.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=1  x2=1', res:(s)=>s.branch?'BRANCH TAKEN':'branch?', resOn:(s)=>s.branch, label:'BEQ x1,x2,8'}
+},
+
+LW: {
+  code: [
+    {desc:['READY.','LW x3, 4(x1) — load word from memory. x1=0x100, offset=4. Load from address 0x104.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','PC=0x04. I-type instruction. Bits [31:20] hold the 12-bit offset=4.'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=0000011 (LOAD). MemRead=1, RegWrite=1, MemToReg=1, ALUSrc=1. Immediate=4.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['ALU: ADDRESS CALC.','ALU adds base x1=0x100 + offset=4 = 0x104. ALU is computing an address, not a data result.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:false},
+    {desc:['MEMORY READ.','Address 0x104 sent to data memory. MemRead=1. Memory outputs 32-bit word = 0x00000007.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:true,branch:false},
+    {desc:['WRITE BACK.','MemToReg=1 selects memory output (not ALU result). 0x00000007 written to x3.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:true,branch:false},
+    {desc:['COMPLETE.','x3=7. LW routes through both ALU (address) AND memory before writeback.'],reg:true,alu:true,res:true,pc:2,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:true,branch:false},
+  ],
+  gates: [
+    {desc:['ADDRESS ADDER.','LW uses ALU as address calculator. Same adder as ADD. A=bit0 of x1=0x100=0, B=bit0 of offset=4=100b=0.'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A.','Bit 0 of base address 0x100 = 0. Enters XOR and AND.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B (OFFSET).','Bit 0 of offset=4=100b = 0. Both inputs are 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR: 0⊕0=0.','Address bit 0 = 0. Correct for 0x104.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['AND: 0·0=0.','No carry from bit 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['ADDRESS OUT.','Adder outputs 0x104 → goes to data memory address port, not a register.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['MEMORY DECODER.','Memory decoder uses address bits to activate the correct SRAM row. Gate array is now an address decoder.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['SRAM BITCELL.','Memory is made of SRAM cells — 6 transistors per bit. LW activates a row of 32 such cells.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['ADDRESS DECODE.','Address 0x104 drives wordline HIGH through decoder. Selects correct row of bitcells.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['WORDLINE HIGH.','Wordline=1 opens access transistors on every bitcell in the selected row.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['BITLINE DISCHARGE.','Stored charge drives the bitlines. Current flows out of the cell onto the bitline.'],t1:true,t2:true,inv:false,out:false,flow1:true,flow2:true},
+    {desc:['SENSE AMPLIFIER.','Differential sense amp detects tiny voltage difference on bitline vs ~bitline and amplifies to full logic level.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['DATA OUT.','32 bits read in parallel, latched, sent to MemToReg mux → written to x3.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['KEY INSIGHT.','LW is the slowest instruction — memory (nanoseconds) is far slower than ALU (picoseconds). This is why caches exist.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=0x100  off=4', res:(s)=>s.res?'x3=7':'x3=?', resOn:(s)=>s.res, label:'LW x3,4(x1)'}
+},
+
+SW: {
+  code: [
+    {desc:['READY.','SW x2, 4(x1) — store word to memory. Write x2=7 to address x1+4=0x104.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','S-type instruction. Immediate split: bits[31:25]=imm[11:5], bits[11:7]=imm[4:0].'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=0100011 (STORE). MemWrite=1, RegWrite=0. Immediate reassembled to offset=4.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['ALU: ADDRESS CALC.','ALU adds x1=0x100 + offset=4 = 0x104. Same as LW — ALU always does address calc for memory.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:false},
+    {desc:['MEMORY WRITE.','Address=0x104, WriteData=x2=7, MemWrite=1. Memory stores 0x00000007 at 0x104.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:true,branch:false},
+    {desc:['NO WRITEBACK.','RegWrite=0. Nothing written to register file. SW is the only common instruction with no register output.'],reg:true,alu:true,res:false,pc:2,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:true,branch:false},
+    {desc:['COMPLETE.','Mem[0x104]=7. SW is LW in reverse — data flows FROM register file OUT to memory.'],reg:true,alu:true,res:false,pc:2,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:true,branch:false},
+  ],
+  gates: [
+    {desc:['SAME ADDRESS ADDER.','SW address calc is gate-identical to LW. A=bit0 of base 0x100=0, B=bit0 of offset=4=0.'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A.','Base address bit0=0. Enters XOR and AND.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B.','Offset bit0=0. Both inputs 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR: 0⊕0=0.','Address bit0=0. Correct for 0x104.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['AND: 0·0=0.','No carry. Address calculation complete.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['DATA FLOWS OUT.','x2=7 travels on a separate write-data bus TO memory. Address and data travel in parallel.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['WRITE ENABLE.','MemWrite=1 enables the write. Only the selected row latches the data.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['SRAM WRITE.','SW writes to SRAM cells. Same 6T structure as LW — wordline+write enable forces data onto bitlines.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['ADDRESS DECODE.','Address 0x104 activates the wordline for that row.'],t1:true,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['WORDLINE + WRITE EN.','Wordline HIGH + MemWrite=1 opens access transistors AND enables write drivers on bitlines.'],t1:true,t2:true,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['DATA FORCED IN.','Write driver forces bitline to new data value. Cross-coupled inverters are overpowered and flip state.'],t1:true,t2:true,inv:false,out:false,flow1:true,flow2:true},
+    {desc:['CELL FLIPS.','The two inverters forming the SRAM latch flip to store the new bit. Static storage.'],t1:true,t2:true,inv:true,out:false,flow1:true,flow2:true},
+    {desc:['STORED.','New value latched. Wordline goes LOW — access transistors close, cell holds state indefinitely.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+    {desc:['KEY INSIGHT.','SW and LW use the same cell and wordline — the difference is just the direction of current on the bitline.'],t1:true,t2:true,inv:true,out:true,flow1:true,flow2:true},
+  ],
+  info:{regs:'x1=0x100  x2=7', res:(s)=>s.mem?'MEM[0x104]=7':'mem=?', resOn:(s)=>s.mem, label:'SW x2,4(x1)'}
+},
+
+JAL: {
+  code: [
+    {desc:['READY.','JAL x1, 12 — jump and link. Save return address in x1, jump to PC+12. Foundation of function calls.'],reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['FETCH.','J-type instruction. 20-bit immediate scattered across bits [31],[30:21],[20],[19:12]. Encodes ±1MB offset.'],reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['DECODE.','opcode=1101111 (JAL). RegWrite=1, Jump=1. Immediate generator reassembles offset=12.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:false,mem:false,branch:false},
+    {desc:['RETURN ADDRESS.','PC+4=0x08 computed and saved. Will be written to x1 so called function knows where to return.'],reg:true,alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false,imm:true,mem:false,branch:false},
+    {desc:['ALU: TARGET CALC.','ALU adds PC=0x04 + offset=12 = 0x10. This is the jump target.'],reg:true,alu:true,res:false,pc:1,fetch:true,decode:true,exec:true,wb:false,imm:true,mem:false,branch:true},
+    {desc:['JUMP + WRITEBACK.','PC set to 0x10. Simultaneously, x1=PC+4=0x08 (return address) written to register file.'],reg:true,alu:true,res:true,pc:4,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:false,branch:true},
+    {desc:['COMPLETE.','PC=0x10, x1=0x08. To return: JALR x0,x1,0 jumps back to 0x08. This is how all RISC-V functions work.'],reg:true,alu:true,res:true,pc:4,fetch:true,decode:true,exec:true,wb:true,imm:true,mem:false,branch:true},
+  ],
+  gates: [
+    {desc:['TWO ADDERS.','JAL uses ALU adder for PC+offset (jump target) AND a second adder for PC+4 (return address). Bit 0 of PC+offset shown.'],wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT A = PC bit0.','PC=0x04 bit0=0. Enters XOR and AND.'],wAX:true,wBX:false,wAA:true,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['INPUT B = offset bit0.','offset=12=1100b, bit0=0. Both inputs 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['XOR: 0⊕0=0.','Target address bit0=0. Correct for 0x10.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:false,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['AND: 0·0=0.','No carry from bit 0.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:false,wAC:false,son:false,con:false,notB:false},
+    {desc:['JUMP TARGET OUT.','Adder outputs 0x10 → PC mux. Simultaneously +4 adder outputs 0x08 → register file.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:false,con:false,notB:false},
+    {desc:['TWO DESTINATIONS.','JAL is unique: one adder output goes to PC (control), the other to a register (data).'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true,notB:false},
+  ],
+  trans: [
+    {desc:['PC ADDER SILICON.','JAL uses NMOS adder for PC+offset. A separate hardwired +4 incrementer computes the return address.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['PC bit0=0.','PC=0x04 bit0=0. Gate of T1=LOW. T1 stays OFF.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['OFFSET bit0=0.','Offset=12 bit0=0. Gate of T2=LOW. T2 also OFF.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+    {desc:['NO CURRENT.','Both transistors OFF. No path to GND. NAND node pulled HIGH by PMOS load.'],t1:false,t2:false,inv:true,out:false,flow1:false,flow2:false},
+    {desc:['NAND HIGH → AND=0.','Inverter: NAND HIGH → AND output LOW=0. No carry from bit 0.'],t1:false,t2:false,inv:true,out:false,flow1:false,flow2:false},
+    {desc:['OUTPUTS SPLIT.','Jump target 0x10 latched into PC. Return addr 0x08 routed to register file.'],t1:false,t2:false,inv:true,out:true,flow1:false,flow2:false},
+    {desc:['KEY INSIGHT.','Every function call in RISC-V: two adders, two destinations, controlled by a single opcode bit.'],t1:false,t2:false,inv:true,out:true,flow1:false,flow2:false},
+  ],
+  info:{regs:'PC=0x04  off=12', res:(s)=>s.res?'x1=0x08':'x1=?', resOn:(s)=>s.res, label:'JAL x1,12'}
+},
+
+};
+
+// ── TAB + INSTRUCTION SWITCHING ───────────────────────────────────────────────
+function switchTab(tab, el){
+  curTab=tab; curStep=0; stopPlay();
+  document.querySelectorAll('.pv-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  updateUI();
+}
+
+function switchInstr(val){
+  curInstr=val; curStep=0; stopPlay();
+  document.getElementById('inf-instr').textContent=INSTRUCTION_STEPS[val].info.label;
+  updateUI();
+}
+
+function getSteps(){
+  const d=INSTRUCTION_STEPS[curInstr];
+  if(curTab==='code') return d.code;
+  if(curTab==='gates') return d.gates;
+  return d.trans;
+}
+
+// ── DRAW: CODE ────────────────────────────────────────────────────────────────
+function drawCode(s){
+  cls();
+  const stages=[
+    {label:'FETCH',    x:18,  active:s.fetch},
+    {label:'DECODE',   x:138, active:s.decode},
+    {label:'EXECUTE',  x:258, active:s.exec},
+    {label:'WRITEBACK',x:368, active:s.wb},
+  ];
+
+  stages.forEach((st,i)=>{
+    const col=st.active?ON:DIM;
+    prect(st.x,12,112,36,st.active?'#0a200a':'#111120',col,2);
+    ptxt(st.label,st.x+4,st.x>350?39:37,col,st.x>350?5:6);
+    if(i<stages.length-1){
+      const ac=st.active&&stages[i+1].active;
+      wire([[st.x+112,30],[stages[i+1].x,30]],ac?ON:DIM,2,ac);
+      if(ac) sdot(st.x+118,30,ON,3);
+    }
+  });
+
+  // PC counter
+  const pcVals=['0x00','0x04','0x08','0x0C','0x10'];
+  prect(510,12,118,36,'#0a0a20','#3a3a6a',2);
+  ptxt('PC: '+pcVals[Math.min(s.pc,4)],516,35,'#aaaaee',6);
+
+  // Instruction memory
+  prect(8,68,180,58,'#0a0a1a','#2a2a5a',2);
+  ptxt('INSTR MEM',14,84,'#444488',6);
+  const instr=INSTRUCTION_STEPS[curInstr].info.label;
+  const ilines=['0x00: NOP','0x04: '+instr,'0x08: ...'];
+  ilines.forEach((l,i)=>{
+    const hi=i===1&&s.fetch;
+    ptxt(l,14,98+i*14,hi?'#44ee88':'#334466',5.5);
+  });
+
+  // Register file
+  prect(200,68,200,112,'#0a0a1a','#2a2a5a',2);
+  ptxt('REGISTER FILE',206,84,'#444488',6);
+
+  // dynamic regs per instruction
+  let regRows;
+  if(curInstr==='LW'||curInstr==='SW'){
+    regRows=[['x1','0x00000100'],['x2','0x00000007'],['x3',s.res?'0x00000007':'0x????????']];
+  } else if(curInstr==='SUB'){
+    regRows=[['x1','0x00000005'],['x2','0x00000003'],['x3',s.res?'0x00000002':'0x????????']];
+  } else if(curInstr==='ADDI'){
+    regRows=[['x1','0x00000001'],['imm','0x00000005'],['x3',s.res?'0x00000006':'0x????????']];
+  } else if(curInstr==='BEQ'){
+    regRows=[['x1','0x00000001'],['x2','0x00000001'],['x3','(not written)']];
+  } else if(curInstr==='JAL'){
+    regRows=[['PC','0x00000004'],['off','0x0000000C'],['x1',s.res?'0x00000008':'0x????????']];
+  } else {
+    regRows=[['x1','0x00000001'],['x2','0x00000001'],['x3',s.res?'0x00000002':'0x????????']];
+  }
+  regRows.forEach((r,i)=>{
+    const hi=i<2&&s.reg;
+    const hiR=i===2&&s.res;
+    ptxt(r[0]+': '+r[1],206,98+i*14,hi?'#44ee88':hiR?'#ffcc44':'#334466',5.5);
+  });
+
+  // ALU box
+  const aluLabel=curInstr==='BEQ'?'SUB':curInstr==='LW'||curInstr==='SW'||curInstr==='JAL'?'ADD':curInstr;
+  prect(418,68,110,58,'#0a1a0a',s.alu?'#226622':'#2a2a5a',2);
+  ptxt('ALU',468,90,s.alu?'#44ee88':'#334466',7);
+  ptxt(aluLabel,462,108,s.alu?'#88ffaa':'#2a3a4a',6);
+
+  // Wires reg→ALU
+  const wCol=s.reg?ON:DIM;
+  wire([[400,100],[418,100]],wCol,2,s.reg);
+  wire([[400,116],[418,116]],wCol,2,s.reg);
+
+  // Immediate box
+  if(s.imm){
+    prect(418,136,100,28,'#0a0a20','#5555aa',2);
+    ptxt('IMM GEN',422,154,'#8888cc',5.5);
+    wire([[468,164],[468,180],[440,180],[440,116]],s.imm?'#8888cc':DIM,2,false);
+  }
+
+  // Memory box (LW/SW)
+  if(s.mem){
+    prect(8,188,160,44,'#0a1a0a','#44ee88',2);
+    ptxt('DATA MEM',14,204,'#44ee88',6);
+    ptxt(curInstr==='LW'?'READ 0x104':'WRITE 0x104',14,220,'#88ffaa',5);
+  }
+
+  // ALU→result wire
+  if(s.wb&&curInstr!=='SW'){
+    wire([[528,97],[560,97],[560,136],[410,136],[410,148]],ON,2,true);
+    sdot(560,136,ON,4);
+  }
+
+  // Result / branch
+  if(curInstr==='BEQ'&&s.branch){
+    prect(200,188,200,36,'#0a200a','#44ee88',2);
+    ptxt('BRANCH TAKEN!',206,210,'#44ee88',5.5);
+    ptxt('PC → 0x0000000C',206,224,'#88ffaa',5);
+  } else if(curInstr==='SW'){
+    prect(200,188,200,36,'#0a0a1a',s.mem?'#44ee88':'#2a2a5a',2);
+    ptxt(s.mem?'MEM[0x104]=7':'no writeback',206,210,s.mem?'#44ee88':'#334466',5.5);
+  } else if(curInstr!=='BEQ'){
+    const resLabel=INSTRUCTION_STEPS[curInstr].info.res(s);
+    prect(200,188,200,36,'#0a1a0a',s.res?'#44ee88':'#2a2a5a',2);
+    ptxt(resLabel,206,210,s.res?'#44ee88':'#334466',5.5);
+  }
+
+  // Decoded instruction display
+  prect(418,136,218,58,'#0a0a1a',s.decode?'#3a3a8a':'#2a2a5a',2);
+  ptxt('DECODE',424,152,s.decode?'#aaaaff':'#334466',6);
+  if(s.decode){
+    const decodeInfo={
+      ADD: [['opcode','0110011 (OP)'],['funct3','000 (ADD)'],['rd/rs','x3←x1+x2']],
+      SUB: [['opcode','0110011 (OP)'],['funct7','0100000 (SUB)'],['rd/rs','x3←x1-x2']],
+      ADDI:[['opcode','0010011 (IMM)'],['funct3','000 (ADDI)'],['rd/rs','x3←x1+5']],
+      BEQ: [['opcode','1100011 (BR)'],['funct3','000 (BEQ)'],['rs','if x1==x2 jump']],
+      LW:  [['opcode','0000011 (LD)'],['funct3','010 (LW)'],['rd/rs','x3←MEM[x1+4]']],
+      SW:  [['opcode','0100011 (ST)'],['funct3','010 (SW)'],['rs','MEM[x1+4]←x2']],
+      JAL: [['opcode','1101111 (JAL)'],['rd','x1←PC+4'],['target','PC←PC+12']],
+    };
+    (decodeInfo[curInstr]||[]).forEach((f,i)=>ptxt(f[0]+': '+f[1],424,164+i*11,'#7777cc',5));
+  }
+
+  // Assembly + hex label
+  prect(8,240,340,36,'#0a0a18','#2a2a5a',2);
+  ptxt(INSTRUCTION_STEPS[curInstr].info.label,14,256,'#6666aa',5.5);
+}
+
+// ── DRAW: GATES ───────────────────────────────────────────────────────────────
+function drawGates(s){
+  cls();
+
+  const Ay=90, By=200;
+  const xorY=120, andY=190;
+  const sumX=520,sumY=120, carX=520,carY=190;
+  const gW=70,gH=40;
+
+  function wc(on){return on?ON:OFF;}
+
+  // Input boxes
+  prect(20,Ay-16,60,32,s.wAX?'#0a200a':'#0f1224',s.wAX?'#226622':'#2a3a4a',2);
+  ptxt('A=1',28,Ay+4,s.wAX?ON:'#3a4a5a',7);
+
+  // B input box — show NOT gate for SUB
+  if(s.notB){
+    prect(20,By-16,60,32,s.wBX?'#200a0a':'#0f1224',s.wBX?'#aa2222':'#2a3a4a',2);
+    ptxt('B=1',28,By+4,s.wBX?'#ff6666':'#3a4a5a',7);
+    // NOT gate box on B wire
+    if(s.wBX){
+      prect(92,By-14,28,28,'#1a0808','#cc4444',2);
+      ptxt('!',101,By+4,'#ff6666',9);
+      wire([[80,By],[92,By]],'#ff6666',2,true);
+      wire([[120,By],[140,By]],'#ff4444',2,true);
+      ptxt('NOT',93,By+20,'#cc4444',4.5);
+    } else {
+      wire([[80,By],[140,By]],wc(false),2,false);
+    }
+  } else {
+    prect(20,By-16,60,32,s.wBX?'#0a200a':'#0f1224',s.wBX?'#226622':'#2a3a4a',2);
+    ptxt('B=1',28,By+4,s.wBX?ON:'#3a4a5a',7);
+    wire([[80,By],[140,By]],wc(s.wBX),2,s.wBX);
+  }
+
+  const axBus=102, bxBus=88;
+
+  // Wire A → XOR
+  wire([[80,Ay],[axBus,Ay],[axBus,xorY-8],[164,xorY-8]],wc(s.wAX),2,s.wAX);
+  // Wire A → AND
+  wire([[axBus,Ay],[axBus,andY+8],[164,andY+8]],wc(s.wAA),2,s.wAA);
+  if(s.wAX&&s.wAA) sdot(axBus,Ay,ON,4);
+
+  // Wire B → XOR
+  const bCol=s.notB?'#ff4444':wc(s.wBX);
+  wire([[s.notB?120:80,By],[bxBus,By],[bxBus,xorY+8],[164,xorY+8]],s.wBX?bCol:OFF,2,s.wBX&&!s.notB);
+  // Wire B → AND
+  wire([[bxBus,By],[bxBus,andY-8],[164,andY-8]],s.wBA?bCol:OFF,2,s.wBA&&!s.notB);
+  if(s.wBX&&s.wBA) sdot(bxBus,By,s.notB?'#ff4444':ON,4);
+
+  // Gates
+  gate('XOR',164,xorY-gH/2,gW,gH,s.xon);
+  gate(curInstr==='BEQ'?'NOR':'AND',164,andY-gH/2,gW,gH,s.aon);
+
+  // Output wires
+  wire([[164+gW,xorY],[sumX-40,xorY]],wc(s.wXS),2,s.wXS);
+  wire([[164+gW,andY],[sumX-40,andY]],wc(s.wAC),2,s.wAC);
+
+  // Output boxes
+  const sumLabel=curInstr==='BEQ'?'XOR=0':'SUM=0';
+  const carLabel=curInstr==='BEQ'?'ZERO=1':'CRY=1';
+  prect(sumX-40,sumY-16,96,32,s.son?'#0a200a':'#0f1224',s.son?ON:(s.wXS?'#226622':'#2a3a4a'),2);
+  ptxt(s.son?sumLabel:sumLabel.replace('=0','=?'),sumX-34,sumY+4,s.son?ON:(s.wXS?'#44aa66':'#334466'),6.5);
+  prect(carX-40,carY-16,96,32,s.con?'#0a200a':'#0f1224',s.con?ON:(s.wAC?'#226622':'#2a3a4a'),2);
+  ptxt(s.con?carLabel:carLabel.replace('=1','=?'),carX-34,carY+4,s.con?ON:(s.wAC?'#44aa66':'#334466'),6.5);
+
+  // Animated dots
+  if(s.wAX&&!s.xon){const t=(afr%28)/28;sdot(80+(axBus-80)*t,Ay,ON,4);}
+  if(s.wBX&&!s.aon){const t=(afr%28)/28;sdot(80+(bxBus-80)*t,By,ON,4);}
+  if(s.wXS&&!s.son){const t=(afr%28)/28;sdot(164+gW+(sumX-40-(164+gW))*t,xorY,ON,4);}
+  if(s.wAC&&!s.con){const t=(afr%28)/28;sdot(164+gW+(carX-40-(164+gW))*t,andY,ON,4);}
+
+  // Gate flash
+  [s.xon&&[164,xorY-gH/2],s.aon&&[164,andY-gH/2]].forEach(pos=>{
+    if(pos&&afr%16<8){cx.save();cx.globalAlpha=.14;cx.fillStyle=ON;cx.fillRect(pos[0],pos[1],gW,gH);cx.restore();}
+  });
+
+  ptxt('BIT 0 OF 32',200,280,'#334466',5.5);
+  ptxt('ALU INTERNALS',8,280,'#2a3a4a',5);
+  if(s.notB) ptxt('TWOs COMPLEMENT: B INVERTED',200,280,'#cc4444',5);
+}
+
+// ── DRAW: TRANSISTORS ────────────────────────────────────────────────────────
+function drawTrans(s){
+  cls();
+
+  const VDD_Y=20, GND_Y=272;
+  const t1X=220,t1Y=100, t2X=220,t2Y=180;
+  const invX=420,invY=140;
+  const TW=80,TH=56;
+
+  function tcol(on){return on?ON:'#2a3a4a';}
+
+  prect(180,VDD_Y,120,14,'#0a1520',tcol(s.t1||s.t2),2);
+  ptxt('VDD (+3.3V)',186,VDD_Y+10,s.t1?'#88aaff':'#334466',5.5);
+
+  prect(180,GND_Y,120,14,'#0a1520',tcol(s.t2),2);
+  ptxt('GND (0V)',192,GND_Y+10,s.t2?'#66aaff':'#334466',5.5);
+
+  wire([[240,VDD_Y+14],[240,t1Y]],tcol(s.flow1),2,s.flow1);
+  wire([[240,t1Y+TH],[240,t2Y]],tcol(s.flow1&&s.flow2),2,s.flow1&&s.flow2);
+  wire([[240,t2Y+TH],[240,GND_Y]],tcol(s.flow2),2,s.flow2);
+
+  function drawMOS(x,y,label,on,gateOn,gateLabel){
+    prect(x,y,TW,TH,on?'#082808':'#101020',on?'#44ee88':'#2a3a5a',2);
+    ptxt(label,x+4,y+14,on?'#88ffaa':'#3a4a6a',5.5);
+    ptxt('NMOS',x+16,y+30,on?'#44ee88':'#2a4a3a',6);
+    wire([[x-32,y+TH/2],[x,y+TH/2]],gateOn?ON:'#2a3a4a',2,gateOn);
+    prect(x-52,y+TH/2-10,20,20,gateOn?'#0a200a':'#0a0a1a',gateOn?'#44ee88':'#334466',2);
+    ptxt(gateLabel||(gateOn?'A=1':'A=0'),x-50,y+TH/2+4,gateOn?ON:'#334466',5);
+    if(on){cx.save();cx.globalAlpha=.3;cx.fillStyle=ON;cx.fillRect(x+2,y+2,TW-4,TH-4);cx.restore();}
+  }
+
+  drawMOS(t1X,t1Y,'T1 (DRAIN)',s.t1,s.t1,'A=1');
+  drawMOS(t2X,t2Y,'T2 (DRAIN)',s.t2,s.t2,'B=1');
+
+  prect(t2X-52,t2Y+TH/2-10,20,20,s.t2?'#0a200a':'#0a0a1a',s.t2?'#44ee88':'#334466',2);
+  ptxt(s.t2?'B=1':'B=0',t2X-50,t2Y+TH/2+4,s.t2?ON:'#334466',5);
+
+  const nandY=(t1Y+TH+t2Y)/2;
+  ptxt('NAND',160,nandY,'#334466',5.5);
+  ptxt(s.flow1&&s.flow2?'= LOW':'= ?',158,nandY+12,(s.flow1&&s.flow2)?'#ffaa44':'#334466',5.5);
+
+  wire([[320,nandY-6],[invX,invY+TH/2]],s.inv?'#ffaa44':'#2a3a4a',2,s.inv);
+
+  prect(invX,invY,TW,TH,s.inv?'#1a1000':'#101020',s.inv?'#ffcc44':'#2a3a5a',2);
+  ptxt('INV',invX+24,invY+14,s.inv?'#ffcc44':'#3a4a6a',6);
+  ptxt('NOT gate',invX+8,invY+30,s.inv?'#ffcc44':'#2a4a3a',5.5);
+
+  wire([[invX+TW,invY+TH/2],[580,invY+TH/2]],s.out?ON:'#2a3a4a',2,s.out);
+  prect(546,invY+TH/2-16,80,32,s.out?'#0a200a':'#0f1224',s.out?ON:'#2a3a4a',2);
+
+  const outLabel=curInstr==='BEQ'?'ZERO=1':curInstr==='LW'||curInstr==='SW'?'ADDR OK':'AND=1';
+  ptxt(s.out?outLabel:outLabel.replace('=1','=?').replace('OK','?'),552,invY+TH/2+4,s.out?ON:'#334466',6);
+
+  if(s.flow1){const t=(afr%32)/32;sdot(240,VDD_Y+14+(t1Y-(VDD_Y+14))*t,'#88aaff',3);}
+  if(s.flow2){const t=(afr%32)/32;sdot(240,t2Y+(GND_Y-t2Y)*t,'#88aaff',3);}
+
+  ptxt('MOSFET CHANNEL (~7nm)',8,280,'#2a3a4a',5);
+  ptxt('NAND + INV = AND GATE',320,280,'#2a3a4a',5);
+}
+
+// ── RENDER LOOP ───────────────────────────────────────────────────────────────
+function render(){
+  afr++;
+  const steps=getSteps();
+  const s=steps[curStep];
+  if(curTab==='code') drawCode(s);
+  else if(curTab==='gates') drawGates(s);
+  else drawTrans(s);
+  requestAnimationFrame(render);
+}
+render();
+
+// ── UI ────────────────────────────────────────────────────────────────────────
+function updateUI(){
+  const steps=getSteps();
+  const total=steps.length-1;
+  const s=steps[curStep];
+  const info=INSTRUCTION_STEPS[curInstr].info;
+
+  document.getElementById('pv-sd').textContent=`STEP ${curStep}/${total}`;
+  document.getElementById('inf-reg').textContent=info.regs;
+  document.getElementById('inf-reg').className='pv-val';
+
+  const resText=info.res(s);
+  const resOn=info.resOn(s);
+  document.getElementById('inf-res').textContent=resText;
+  document.getElementById('inf-res').className='pv-val'+(resOn?'':' off');
+
+  document.getElementById('pv-desc').innerHTML=`<span>${s.desc[0]}</span> ${s.desc[1]}`;
+
+  const prog=document.getElementById('pv-prog');
+  prog.innerHTML='';
+  for(let i=0;i<=total;i++){
+    const d=document.createElement('div');
+    d.className='pv-pip'+(i<curStep?' done':i===curStep?' active':'');
+    prog.appendChild(d);
+  }
+
+  document.getElementById('btn-back').disabled=curStep===0;
+  document.getElementById('btn-next').disabled=curStep===total;
+}
+
+function stepNext(){if(curStep<getSteps().length-1){curStep++;updateUI();}else stopPlay();}
+function stepBack(){if(curStep>0){curStep--;updateUI();}stopPlay();}
+function restart(){curStep=0;stopPlay();updateUI();}
+function stopPlay(){
+  if(playIv){clearInterval(playIv);playIv=null;}
+  document.getElementById('btn-play').textContent='▶ PLAY';
+  document.getElementById('btn-play').classList.remove('active');
+}
+function togglePlay(){
+  if(playIv){stopPlay();}
+  else{
+    if(curStep===getSteps().length-1) restart();
+    document.getElementById('btn-play').textContent='⏸ PAUSE';
+    document.getElementById('btn-play').classList.add('active');
+    playIv=setInterval(()=>{
+      if(curStep>=getSteps().length-1){stopPlay();return;}
+      curStep++;updateUI();
+    },1500);
+  }
+}
+updateUI();
+</script>

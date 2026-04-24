@@ -1,0 +1,482 @@
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box;image-rendering:pixelated;}
+.pv{font-family:'Press Start 2P',monospace;background:#1a1a2e;border:4px solid #4a4a6a;box-shadow:4px 4px 0 #000,inset 0 0 0 2px #2a2a4e;max-width:680px;margin:0 auto;color:#c8c8e8;}
+.pv-title{background:#2a2a4e;border-bottom:4px solid #4a4a6a;padding:7px 12px;display:flex;align-items:center;gap:8px;font-size:6px;color:#8888cc;letter-spacing:1px;}
+.pv-dot{width:8px;height:8px;border:2px solid #4a4a6a;display:inline-block;}
+.pv-dot.r{background:#cc4444;border-color:#ff6666;}.pv-dot.y{background:#ccaa00;border-color:#ffcc00;}.pv-dot.g{background:#44aa44;border-color:#66cc66;}
+.pv-tabs{display:flex;border-bottom:4px solid #4a4a6a;background:#1a1a2e;}
+.pv-tab{font-family:'Press Start 2P',monospace;font-size:6px;padding:8px 10px;cursor:pointer;color:#5555aa;background:#1a1a2e;border:none;border-right:2px solid #2a2a4e;letter-spacing:.5px;flex:1;transition:none;}
+.pv-tab:hover{background:#2a2a4e;color:#8888cc;}
+.pv-tab.active{background:#0d1117;color:#44ee88;border-bottom:4px solid #0d1117;margin-bottom:-4px;}
+.pv-screen{background:#0d1117;border:4px solid #2a2a4e;margin:10px;position:relative;height:300px;overflow:hidden;}
+.pv-scanline{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 3px,rgba(0,0,0,.12) 3px,rgba(0,0,0,.12) 4px);pointer-events:none;z-index:10;}
+canvas{width:100%;height:100%;display:block;}
+.pv-desc{margin:0 10px;padding:7px 10px;font-size:6px;line-height:2;color:#5566aa;border-top:2px solid #2a2a4e;min-height:32px;}
+.pv-desc span{color:#aaaaee;}
+.pv-info{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:2px solid #2a2a4e;margin:0 10px;}
+.pv-ib{padding:7px 8px;font-size:5.5px;line-height:1.9;border-right:2px solid #2a2a4e;}
+.pv-ib:last-child{border-right:none;}
+.pv-lbl{color:#444488;text-transform:uppercase;margin-bottom:3px;}
+.pv-val{color:#44ee88;font-size:6.5px;}.pv-val.off{color:#223322;}
+.pv-progress{display:flex;gap:3px;margin:6px 10px;}
+.pv-pip{height:4px;flex:1;background:#1e1e3e;border:1px solid #2a2a5a;}
+.pv-pip.done{background:#226622;border-color:#44aa44;}
+.pv-pip.active{background:#44ee88;border-color:#88ffbb;}
+.pv-ctrl{background:#2a2a4e;border-top:4px solid #4a4a6a;padding:8px 10px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.px-btn{font-family:'Press Start 2P',monospace;font-size:6px;background:#3a3a5e;color:#aaaacc;border:2px solid #5a5a8a;border-bottom:4px solid #1a1a3e;border-right:4px solid #1a1a3e;padding:6px 8px;cursor:pointer;letter-spacing:.5px;user-select:none;}
+.px-btn:hover{background:#4a4a7e;color:#ccccee;}
+.px-btn:active,.px-btn.active{background:#22224e;border-top:4px solid #1a1a3e;border-left:4px solid #1a1a3e;border-bottom:2px solid #5a5a8a;border-right:2px solid #5a5a8a;color:#44ee88;}
+.px-btn.pb{color:#44ee88;border-color:#226622;border-bottom-color:#113311;border-right-color:#113311;}
+.pv-sd{margin-left:auto;font-size:5.5px;color:#444488;letter-spacing:1px;}
+</style>
+
+<div class="pv">
+<div class="pv-title">
+  <span class="pv-dot r"></span><span class="pv-dot y"></span><span class="pv-dot g"></span>
+  <span style="margin-left:8px">RISC-V 32-BIT PROCESSOR VISUALISER &nbsp;|&nbsp; ADD x3, x1, x2 &nbsp;|&nbsp; 1+1=2</span>
+</div>
+
+<div class="pv-tabs">
+  <button class="pv-tab active" onclick="switchTab('code',this)">▸ CODE</button>
+  <button class="pv-tab" onclick="switchTab('gates',this)">⊕ LOGIC GATES</button>
+  <button class="pv-tab" onclick="switchTab('transistors',this)">⌇ TRANSISTORS</button>
+</div>
+
+<div class="pv-screen">
+  <div class="pv-scanline"></div>
+  <canvas id="pvc" width="636" height="300"></canvas>
+</div>
+
+<div class="pv-desc" id="pv-desc"><span>READY.</span> Press PLAY or NEXT to begin.</div>
+
+<div class="pv-info">
+  <div class="pv-ib"><div class="pv-lbl">Instruction</div><div class="pv-val" id="inf-instr" style="font-size:5px">ADD x3,x1,x2</div></div>
+  <div class="pv-ib"><div class="pv-lbl">Registers</div><div class="pv-val off" id="inf-reg">x1=1 x2=1</div></div>
+  <div class="pv-ib"><div class="pv-lbl">Result</div><div class="pv-val off" id="inf-res">x3=?</div></div>
+</div>
+
+<div class="pv-progress" id="pv-prog"></div>
+
+<div class="pv-ctrl">
+  <button class="px-btn" id="btn-back" onclick="stepBack()">◀◀ BACK</button>
+  <button class="px-btn pb" id="btn-play" onclick="togglePlay()">▶ PLAY</button>
+  <button class="px-btn" id="btn-next" onclick="stepNext()">NEXT ▶▶</button>
+  <button class="px-btn" id="btn-rst" onclick="restart()">■ RESET</button>
+  <div class="pv-sd" id="pv-sd">STEP 0/6</div>
+</div>
+</div>
+
+<script>
+const cv = document.getElementById('pvc');
+const cx = cv.getContext('2d');
+cx.imageSmoothingEnabled = false;
+const W=636,H=300;
+
+let curTab='code', curStep=0, afr=0, playIv=null;
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function cls(){cx.fillStyle='#0d1117';cx.fillRect(0,0,W,H);}
+
+function prect(x,y,w,h,fill,stroke,sw=2){
+  if(fill){cx.fillStyle=fill;cx.fillRect(x+sw,y+sw,w-sw*2,h-sw*2);}
+  if(stroke){
+    cx.fillStyle=stroke;
+    cx.fillRect(x,y,w,sw);cx.fillRect(x,y+h-sw,w,sw);
+    cx.fillRect(x,y,sw,h);cx.fillRect(x+w-sw,y,sw,h);
+  }
+}
+
+function ptxt(t,x,y,col='#aaaaee',sz=7){
+  cx.save();cx.font=`${sz}px 'Press Start 2P',monospace`;
+  cx.fillStyle=col;cx.imageSmoothingEnabled=false;
+  cx.fillText(t,x,y);cx.restore();
+}
+
+function wire(pts,col,lw=2,glow=false){
+  cx.save();
+  if(glow){cx.shadowColor=col;cx.shadowBlur=7;}
+  cx.strokeStyle=col;cx.lineWidth=lw;cx.lineCap='square';cx.lineJoin='miter';
+  cx.beginPath();cx.moveTo(pts[0][0],pts[0][1]);
+  pts.slice(1).forEach(p=>cx.lineTo(p[0],p[1]));
+  cx.stroke();cx.restore();
+}
+
+function sdot(x,y,col,r=4){
+  cx.save();cx.shadowColor=col;cx.shadowBlur=8;
+  cx.fillStyle=col;cx.fillRect(x-r,y-r,r*2,r*2);cx.restore();
+}
+
+function gate(label,x,y,w,h,active){
+  const fill=active?'#0f2a0f':'#12121e';
+  const stroke=active?'#44ee88':'#3a3a6a';
+  prect(x,y,w,h,fill,stroke,2);
+  ptxt(label,x+w/2-label.length*3.5,y+h/2+3,active?'#44ee88':'#5566aa',7);
+}
+
+const ON='#44ee88', OFF='#1e2e1e', DIM='#2a3a4a', SIG='#44ee88';
+
+// ── TAB SWITCHING ─────────────────────────────────────────────────────────────
+function switchTab(tab, el){
+  curTab=tab; curStep=0; stopPlay();
+  document.querySelectorAll('.pv-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  updateUI();
+}
+
+// ── STEP DEFINITIONS ─────────────────────────────────────────────────────────
+
+const CODE_STEPS=[
+  {desc:['C CODE.',      'int c = a + b; — a=1, b=1. The compiler will turn this into machine code.'],               reg:false,alu:false,res:false,pc:0,fetch:false,decode:false,exec:false,wb:false},
+  {desc:['FETCH.',        'The PC points to address 0x04. The instruction word is loaded from instruction memory.'],  reg:false,alu:false,res:false,pc:1,fetch:true,decode:false,exec:false,wb:false},
+  {desc:['DECODE.',       'The 32-bit word 0x002081B3 is decoded: opcode=ADD, rd=x3, rs1=x1, rs2=x2.'],              reg:true, alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false},
+  {desc:['READ REGS.',    'Register file is read: x1=0x00000001, x2=0x00000001. Values sent to ALU inputs.'],        reg:true, alu:false,res:false,pc:1,fetch:true,decode:true,exec:false,wb:false},
+  {desc:['ALU EXECUTE.',  'ALU performs 32-bit addition: 0x00000001 + 0x00000001 = 0x00000002.'],                    reg:true, alu:true, res:false,pc:1,fetch:true,decode:true,exec:true, wb:false},
+  {desc:['WRITE BACK.',   'Result 0x00000002 is written to register x3. PC advances to next instruction.'],          reg:true, alu:true, res:true, pc:2,fetch:true,decode:true,exec:true, wb:true},
+  {desc:['COMPLETE.',     'x3 now holds 2. ADD x3,x1,x2 took one clock cycle. The pipeline is ready for next.'],    reg:true, alu:true, res:true, pc:2,fetch:true,decode:true,exec:true, wb:true},
+];
+
+const GATE_STEPS=[
+  {desc:['32-BIT HALF ADDER.',  'The ALU contains 32 1-bit adders chained. Bit 0 shown. Inputs: A=1, B=1.'],        wAX:false,wBX:false,wAA:false,wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false},
+  {desc:['INPUT A TRAVELS.',     'Bit 0 of x1 (value 1) propagates along wire A toward both the XOR and AND gates.'],wAX:true, wBX:false,wAA:true, wBA:false,xon:false,aon:false,wXS:false,wAC:false,son:false,con:false},
+  {desc:['INPUT B TRAVELS.',     'Bit 0 of x2 (value 1) also reaches both gates. Both inputs present at each gate.'],wAX:true, wBX:true, wAA:true, wBA:true, xon:false,aon:false,wXS:false,wAC:false,son:false,con:false},
+  {desc:['XOR FIRES.',           'XOR: 1 XOR 1 = 0. When both inputs are HIGH, output is LOW. SUM bit = 0.'],       wAX:true, wBX:true, wAA:true, wBA:true, xon:true, aon:false,wXS:false,wAC:false,son:false,con:false},
+  {desc:['AND FIRES.',           'AND: 1 AND 1 = 1. Both inputs HIGH, so CARRY out = 1. Overflow into bit 1!'],     wAX:true, wBX:true, wAA:true, wBA:true, xon:true, aon:true, wXS:false,wAC:false,son:false,con:false},
+  {desc:['OUTPUTS PROPAGATE.',   'SUM=0 exits XOR. CARRY=1 exits AND and feeds into the next bit-adder stage.'],    wAX:true, wBX:true, wAA:true, wBA:true, xon:true, aon:true, wXS:true, wAC:true, son:false,con:false},
+  {desc:['RESULT: 1+1=10b.',     'SUM=0 (bit 0), CARRY=1 (bit 1) → binary 10 = decimal 2. 32 such slices make the full ALU.'],wAX:true,wBX:true,wAA:true,wBA:true,xon:true,aon:true,wXS:true,wAC:true,son:true,con:true},
+];
+
+const TRANS_STEPS=[
+  {desc:['NMOS TRANSISTORS.',  'An AND gate is built from 2 NMOS transistors in series + an inverter. All off initially.'],t1:false,t2:false,inv:false,out:false,flow1:false,flow2:false},
+  {desc:['GATE VOLTAGE A.',    'Input A=1 applies +VDD to gate of T1. The gate field attracts electrons — channel forms.'],t1:true, t2:false,inv:false,out:false,flow1:false,flow2:false},
+  {desc:['GATE VOLTAGE B.',    'Input B=1 applies +VDD to gate of T2. Channel also opens in T2. Both transistors ON.'],   t1:true, t2:true, inv:false,out:false,flow1:false,flow2:false},
+  {desc:['CURRENT FLOWS.',     'With both channels open, current flows from VDD through T1 and T2 to GND. NAND node = LOW.'],t1:true,t2:true, inv:false,out:false,flow1:true, flow2:true},
+  {desc:['INVERTER FLIPS.',    'The NAND output (LOW) feeds an inverter. The inverter outputs HIGH — this is AND=1.'],     t1:true, t2:true, inv:true, out:false,flow1:true, flow2:true},
+  {desc:['OUTPUT HIGH.',       'AND output = 1 (CARRY bit). The electron channel is the physical origin of the logic 1.'],  t1:true, t2:true, inv:true, out:true, flow1:true, flow2:true},
+  {desc:['PHYSICS → LOGIC.',  'MOSFET channel width ~7nm in modern chips. Billions switch each clock cycle at ~GHz speeds.'],t1:true,t2:true, inv:true, out:true, flow1:true, flow2:true},
+];
+
+function getSteps(){
+  if(curTab==='code') return CODE_STEPS;
+  if(curTab==='gates') return GATE_STEPS;
+  return TRANS_STEPS;
+}
+
+// ── DRAW: CODE ────────────────────────────────────────────────────────────────
+function drawCode(s){
+  cls();
+  const stages=[
+    {label:'FETCH',    x:18,  active:s.fetch},
+    {label:'DECODE',   x:138, active:s.decode},
+    {label:'EXECUTE',  x:258, active:s.exec},
+    {label:'WRITEBACK',x:368, active:s.wb},
+  ];
+
+  // Pipeline stages row
+  stages.forEach((st,i)=>{
+    const col=st.active?ON:DIM;
+    prect(st.x,12,112,36,st.active?'#0a200a':'#111120',col,2);
+    ptxt(st.label,st.x+4,st.x>350?39:37,col,st.x>350?5:6);
+    if(i<stages.length-1){
+      const ac=st.active&&stages[i+1].active;
+      wire([[st.x+112,30],[stages[i+1].x,30]],ac?ON:DIM,2,ac);
+      if(ac) sdot(st.x+118,30,ON,3);
+    }
+  });
+
+  // PC counter
+  const pcVals=['0x00','0x04','0x08'];
+  prect(510,12,118,36,'#0a0a20','#3a3a6a',2);
+  ptxt('PC: '+pcVals[s.pc],516,35,'#aaaaee',6);
+
+  // Instruction memory
+  prect(8,68,180,58,'#0a0a1a','#2a2a5a',2);
+  ptxt('INSTR MEM',14,84,'#444488',6);
+  const ilines=['0x00: NOP','0x04: ADD x3,x1,x2','0x08: ...'];
+  ilines.forEach((l,i)=>{
+    const hi=i===1&&s.fetch;
+    ptxt(l,14,98+i*14,hi?'#44ee88':'#334466',5.5);
+  });
+
+  // Register file
+  prect(200,68,200,112,'#0a0a1a','#2a2a5a',2);
+  ptxt('REGISTER FILE',206,84,'#444488',6);
+  const regs=[['x0','0x00000000'],['x1','0x00000001'],['x2','0x00000001'],['x3',s.res?'0x00000002':'0x????????']];
+  regs.forEach((r,i)=>{
+    const hi=(i===1||i===2)&&s.reg;
+    const hiR=i===3&&s.res;
+    ptxt(r[0]+': '+r[1],206,98+i*14,hi?'#44ee88':hiR?'#ffcc44':'#334466',5.5);
+  });
+
+  // ALU box
+  prect(418,68,110,58,'#0a1a0a',s.alu?'#226622':'#2a2a5a',2);
+  ptxt('ALU',468,90,s.alu?'#44ee88':'#334466',7);
+  ptxt('ADD',466,108,s.alu?'#88ffaa':'#2a3a4a',6);
+
+  // Wires reg→ALU
+  if(s.reg){
+    wire([[400,100],[418,100]],ON,2,true);
+    wire([[400,116],[418,116]],ON,2,true);
+  } else {
+    wire([[400,100],[418,100]],DIM,2);
+    wire([[400,116],[418,116]],DIM,2);
+  }
+
+  // ALU→result wire
+  if(s.wb){
+    wire([[528,97],[560,97],[560,136],[410,136],[410,148]],ON,2,true);
+    sdot(560,136,ON,4);
+  }
+
+  // Result register
+  prect(200,188,200,36,'#0a1a0a',s.res?'#44ee88':'#2a2a5a',2);
+  ptxt('x3 = '+(s.res?'0x00000002 (2)':'????????'),206,210,s.res?'#44ee88':'#334466',5.5);
+
+  // Decoded instruction display
+  prect(418,136,218,58,'#0a0a1a',s.decode?'#3a3a8a':'#2a2a5a',2);
+  ptxt('DECODE',424,152,s.decode?'#aaaaff':'#334466',6);
+  if(s.decode){
+    const fields=[['opcode','0110011 (OP)'],['funct3','000 (ADD)'],['rd/rs','x3 ← x1+x2']];
+    fields.forEach((f,i)=>ptxt(f[0]+': '+f[1],424,164+i*11,'#7777cc',5));
+  }
+
+  // Assembly label
+  prect(8,196,180,36,'#0a0a18','#3a3a6a',2);
+  ptxt('ADD x3, x1, x2',14,210,'#6666aa',5.5);
+  ptxt('0x002081B3',14,224,'#444466',5);
+
+  // C code line
+  prect(8,244,340,36,'#0a0a18','#2a2a5a',2);
+  ptxt('// int c = a + b;  (a=1, b=1)',14,262,'#334488',5.5);
+}
+
+// ── DRAW: GATES ───────────────────────────────────────────────────────────────
+function drawGates(s){
+  cls();
+
+  // Layout
+  const Ay=90, By=200;
+  const xorX=290,xorY=120, andX=290,andY=190;
+  const sumX=520,sumY=120, carX=520,carY=190;
+  const gW=70,gH=40;
+
+  function wc(on){return on?ON:OFF;}
+
+  // Input boxes
+  prect(20,Ay-16,60,32,s.wAX?'#0a200a':'#0f1224',s.wAX?'#226622':'#2a3a4a',2);
+  ptxt('A=1',28,Ay+4,s.wAX?ON:'#3a4a5a',7);
+  prect(20,By-16,60,32,s.wBX?'#0a200a':'#0f1224',s.wBX?'#226622':'#2a3a4a',2);
+  ptxt('B=1',28,By+4,s.wBX?ON:'#3a4a5a',7);
+
+  // Vertical bus from A and B nodes
+  const axBus=102, bxBus=88;
+
+  // Wire A → XOR (top fork)
+  wire([[80,Ay],[axBus,Ay],[axBus,xorY-8],[164,xorY-8]],wc(s.wAX),2,s.wAX);
+  // Wire A → AND (continue bus down)
+  wire([[axBus,Ay],[axBus,andY+8],[164,andY+8]],wc(s.wAA),2,s.wAA);
+  // Junction dot on A bus
+  if(s.wAX&&s.wAA) sdot(axBus,Ay,ON,4);
+
+  // Wire B → XOR (fork)
+  wire([[80,By],[bxBus,By],[bxBus,xorY+8],[164,xorY+8]],wc(s.wBX),2,s.wBX);
+  // Wire B → AND
+  wire([[bxBus,By],[bxBus,andY-8],[164,andY-8]],wc(s.wBA),2,s.wBA);
+  // Junction dot on B bus
+  if(s.wBX&&s.wBA) sdot(bxBus,By,ON,4);
+
+  // Gates
+  gate('XOR',164,xorY-gH/2,gW,gH,s.xon);
+  gate('AND',164,andY-gH/2,gW,gH,s.aon);
+
+  // XOR output wire → SUM
+  wire([[164+gW,xorY],[sumX-40,xorY]],wc(s.wXS),2,s.wXS);
+  // AND output wire → CARRY
+  wire([[164+gW,andY],[sumX-40,andY]],wc(s.wAC),2,s.wAC);
+
+  // Output boxes
+  prect(sumX-40,sumY-16,96,32,s.son?'#0a200a':'#0f1224',s.son?ON:(s.wXS?'#226622':'#2a3a4a'),2);
+  ptxt(s.son?'SUM=0':'SUM=?',sumX-34,sumY+4,s.son?ON:(s.wXS?'#44aa66':'#334466'),6.5);
+  prect(carX-40,carY-16,96,32,s.con?'#0a200a':'#0f1224',s.con?ON:(s.wAC?'#226622':'#2a3a4a'),2);
+  ptxt(s.con?'CRY=1':'CRY=?',carX-34,carY+4,s.con?ON:(s.wAC?'#44aa66':'#334466'),6.5);
+
+  // Animated signal dot on A input wire
+  if(s.wAX&&!s.xon){
+    const t=(afr%28)/28;
+    sdot(80+(axBus-80)*t,Ay,ON,4);
+  }
+  if(s.wBX&&!s.aon){
+    const t=(afr%28)/28;
+    sdot(80+(bxBus-80)*t,By,ON,4);
+  }
+  // Animated dot on output wires
+  if(s.wXS&&!s.son){const t=(afr%28)/28;sdot(164+gW+(sumX-40-(164+gW))*t,xorY,ON,4);}
+  if(s.wAC&&!s.con){const t=(afr%28)/28;sdot(164+gW+(carX-40-(164+gW))*t,andY,ON,4);}
+
+  // Gate active flash
+  [s.xon&&[164,xorY-gH/2],s.aon&&[164,andY-gH/2]].forEach(pos=>{
+    if(pos&&afr%16<8){
+      cx.save();cx.globalAlpha=.14;cx.fillStyle=ON;
+      cx.fillRect(pos[0],pos[1],gW,gH);cx.restore();
+    }
+  });
+
+  // Bit index label
+  ptxt('BIT 0 OF 32',200,280,'#334466',5.5);
+  ptxt('← 32 SLICES CHAIN →',310,280,'#223344',5);
+
+  // Layer annotation
+  ptxt('ALU INTERNALS',8,280,'#2a3a4a',5);
+}
+
+// ── DRAW: TRANSISTORS ────────────────────────────────────────────────────────
+function drawTrans(s){
+  cls();
+
+  const VDD_Y=20, GND_Y=272;
+  const t1X=220,t1Y=100, t2X=220,t2Y=180;
+  const invX=420,invY=140;
+  const TW=80,TH=56;
+
+  function tcol(on){return on?ON:'#2a3a4a';}
+
+  // VDD rail
+  prect(180,VDD_Y,120,14,'#0a1520',tcol(s.t1||s.t2),2);
+  ptxt('VDD (+3.3V)',186,VDD_Y+10,s.t1?'#88aaff':'#334466',5.5);
+
+  // GND rail
+  prect(180,GND_Y,120,14,'#0a1520',tcol(s.t2),2);
+  ptxt('GND (0V)',192,GND_Y+10,s.t2?'#66aaff':'#334466',5.5);
+
+  // vertical drain-source wire between VDD and T1
+  wire([[240,VDD_Y+14],[240,t1Y]],tcol(s.flow1),2,s.flow1);
+  // between T1 and T2
+  wire([[240,t1Y+TH],[240,t2Y]],tcol(s.flow1&&s.flow2),2,s.flow1&&s.flow2);
+  // between T2 and GND
+  wire([[240,t2Y+TH],[240,GND_Y]],tcol(s.flow2),2,s.flow2);
+
+  // Transistor boxes
+  function drawMOS(x,y,label,on,gateOn){
+    prect(x,y,TW,TH,on?'#082808':'#101020',on?'#44ee88':'#2a3a5a',2);
+    ptxt(label,x+4,y+14,on?'#88ffaa':'#3a4a6a',5.5);
+    ptxt('NMOS',x+16,y+30,on?'#44ee88':'#2a4a3a',6);
+    // Gate terminal (left side)
+    wire([[x-32,y+TH/2],[x,y+TH/2]],gateOn?ON:'#2a3a4a',2,gateOn);
+    prect(x-52,y+TH/2-10,20,20,gateOn?'#0a200a':'#0a0a1a',gateOn?'#44ee88':'#334466',2);
+    ptxt(gateOn?'A=1':'A=0',x-50,y+TH/2+4,gateOn?ON:'#334466',5);
+    // Channel indicator
+    if(on){
+      cx.save();cx.globalAlpha=.3;cx.fillStyle=ON;
+      cx.fillRect(x+2,y+2,TW-4,TH-4);cx.restore();
+    }
+  }
+
+  drawMOS(t1X,t1Y,'T1 (DRAIN)',s.t1,s.t1);
+  drawMOS(t2X,t2Y,'T2 (DRAIN)',s.t2,s.t2);
+
+  // Gate B label for T2
+  prect(t2X-52,t2Y+TH/2-10,20,20,s.t2?'#0a200a':'#0a0a1a',s.t2?'#44ee88':'#334466',2);
+  ptxt(s.t2?'B=1':'B=0',t2X-50,t2Y+TH/2+4,s.t2?ON:'#334466',5);
+
+  // NAND node label
+  const nandY=(t1Y+TH+t2Y)/2;
+  ptxt('NAND',160,nandY,'#334466',5.5);
+  ptxt(s.flow1&&s.flow2?'= LOW':'= ?',158,nandY+12,(s.flow1&&s.flow2)?'#ffaa44':'#334466',5.5);
+
+  // Wire from NAND node to inverter
+  wire([[320,nandY-6],[invX,invY+TH/2]],s.inv?'#ffaa44':'#2a3a4a',2,s.inv);
+
+  // Inverter box
+  prect(invX,invY,TW,TH,s.inv?'#1a1000':'#101020',s.inv?'#ffcc44':'#2a3a5a',2);
+  ptxt('INV',invX+24,invY+14,s.inv?'#ffcc44':'#3a4a6a',6);
+  ptxt('NOT gate',invX+8,invY+30,s.inv?'#ffcc44':'#2a4a3a',5.5);
+
+  // Inverter output
+  wire([[invX+TW,invY+TH/2],[580,invY+TH/2]],s.out?ON:'#2a3a4a',2,s.out);
+  prect(546,invY+TH/2-16,80,32,s.out?'#0a200a':'#0f1224',s.out?ON:'#2a3a4a',2);
+  ptxt(s.out?'AND=1':'AND=?',552,invY+TH/2+4,s.out?ON:'#334466',6);
+
+  // Flowing electron dots
+  if(s.flow1){
+    const t=(afr%32)/32;
+    sdot(240,VDD_Y+14+(t1Y-(VDD_Y+14))*t,'#88aaff',3);
+  }
+  if(s.flow2){
+    const t=(afr%32)/32;
+    sdot(240,t2Y+(GND_Y-t2Y)*t,'#88aaff',3);
+  }
+
+  // Labels
+  ptxt('MOSFET CHANNEL (~7nm)',8,280,'#2a3a4a',5);
+  ptxt('NAND + INV = AND GATE',320,280,'#2a3a4a',5);
+}
+
+// ── RENDER LOOP ───────────────────────────────────────────────────────────────
+function render(){
+  afr++;
+  const steps=getSteps();
+  const s=steps[curStep];
+  if(curTab==='code') drawCode(s);
+  else if(curTab==='gates') drawGates(s);
+  else drawTrans(s);
+  requestAnimationFrame(render);
+}
+render();
+
+// ── UI ────────────────────────────────────────────────────────────────────────
+function updateUI(){
+  const steps=getSteps();
+  const total=steps.length-1;
+  const s=steps[curStep];
+  document.getElementById('pv-sd').textContent=`STEP ${curStep}/${total}`;
+  document.getElementById('inf-reg').textContent='x1=1  x2=1';
+  document.getElementById('inf-reg').className='pv-val';
+
+  if(curTab==='code'){
+    document.getElementById('inf-res').textContent=s.res?'x3=2':'x3=?';
+    document.getElementById('inf-res').className='pv-val'+(s.res?'':' off');
+  } else if(curTab==='gates'){
+    document.getElementById('inf-res').textContent=s.son?'SUM=0 CRY=1':'pending';
+    document.getElementById('inf-res').className='pv-val'+(s.son?'':' off');
+  } else {
+    document.getElementById('inf-res').textContent=s.out?'AND=1':'pending';
+    document.getElementById('inf-res').className='pv-val'+(s.out?'':' off');
+  }
+
+  document.getElementById('pv-desc').innerHTML=`<span>${s.desc[0]}</span> ${s.desc[1]}`;
+
+  const prog=document.getElementById('pv-prog');
+  prog.innerHTML='';
+  for(let i=0;i<=total;i++){
+    const d=document.createElement('div');
+    d.className='pv-pip'+(i<curStep?' done':i===curStep?' active':'');
+    prog.appendChild(d);
+  }
+
+  document.getElementById('btn-back').disabled=curStep===0;
+  document.getElementById('btn-next').disabled=curStep===total;
+}
+
+function stepNext(){if(curStep<getSteps().length-1){curStep++;updateUI();}else stopPlay();}
+function stepBack(){if(curStep>0){curStep--;updateUI();}stopPlay();}
+function restart(){curStep=0;stopPlay();updateUI();}
+function stopPlay(){
+  if(playIv){clearInterval(playIv);playIv=null;}
+  document.getElementById('btn-play').textContent='▶ PLAY';
+  document.getElementById('btn-play').classList.remove('active');
+}
+function togglePlay(){
+  if(playIv){stopPlay();}
+  else{
+    if(curStep===getSteps().length-1) restart();
+    document.getElementById('btn-play').textContent='⏸ PAUSE';
+    document.getElementById('btn-play').classList.add('active');
+    playIv=setInterval(()=>{
+      if(curStep>=getSteps().length-1){stopPlay();return;}
+      curStep++;updateUI();
+    },1500);
+  }
+}
+updateUI();
+</script>

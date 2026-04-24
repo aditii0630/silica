@@ -1,0 +1,359 @@
+/* ── Layout ───────────────────────────────────────────────── */
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.header {
+  padding: 1.5rem 2rem 1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.logo {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 2px;
+}
+
+.tagline {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 2rem 2rem;
+  gap: 1.5rem;
+  max-width: 900px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  width: fit-content;
+}
+
+.tab {
+  padding: 0.5rem 1.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-right: 1px solid var(--border);
+  transition: all 0.15s;
+}
+
+.tab:last-child { border-right: none; }
+
+.tab:hover { color: var(--text); background: var(--surface); }
+
+.tabActive {
+  color: var(--accent);
+  background: var(--surface2);
+}
+
+.tabNote {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-left: 0.5rem;
+  padding: 0 1rem;
+  align-self: center;
+  font-style: italic;
+}
+
+/* ── Operation dropdown ───────────────────────────────────── */
+.opDropdown {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.5rem 2.5rem 0.5rem 1rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300e5ff' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+.opDropdown:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.opDropdown:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.opDropdown option {
+  background: var(--surface2);
+  color: var(--text);
+}
+
+/* ── Visualizer area ──────────────────────────────────────── */
+.visArea {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Controls ─────────────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+}
+
+.btn {
+  padding: 0.45rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.btnPrimary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btnPrimary:hover { background: var(--accent); color: var(--bg); }
+
+.stepIndicator {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-left: auto;
+  letter-spacing: 1px;
+}
+
+.stepDots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: all 0.2s;
+}
+
+.dotActive {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.dotDone {
+  background: var(--text-dim);
+}
+
+/* ── Layer content ────────────────────────────────────────── */
+.layerWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  flex: 1;
+}
+
+/* Pipeline (code layer) */
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.pipelineRow {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pipelineStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface2);
+  min-width: 90px;
+  transition: all 0.2s;
+}
+
+.active {
+  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface2)) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.done {
+  border-color: var(--text-dim) !important;
+  opacity: 0.6;
+}
+
+.stageNum {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.stageName {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+
+.arrow {
+  color: var(--border);
+  font-size: 0.8rem;
+  transition: color 0.2s;
+}
+
+.arrowDone { color: var(--text-dim); }
+
+/* Code panel */
+.codePanel {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.codePanelSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 140px;
+}
+
+.codeLabel {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 1.5px;
+}
+
+.codeValue {
+  font-size: 0.95rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.hex { color: var(--accent); }
+.asm { color: var(--accent3); }
+
+.regGrid {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.regCell {
+  font-size: 0.85rem;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-dim);
+  background: var(--surface2);
+  transition: all 0.3s;
+}
+
+.regWritten {
+  border-color: var(--green);
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 8%, var(--surface2));
+}
+
+.memWrite {
+  border-color: var(--accent3);
+  color: var(--accent3);
+  background: color-mix(in srgb, var(--accent3) 8%, var(--surface2));
+}
+
+/* SVG area */
+.svgWrap {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+/* Description box */
+.descBox {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.9rem 1rem;
+  background: var(--surface2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.descLabel {
+  font-size: 0.75rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.descMain {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.descDetail {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin-top: 2px;
+}
